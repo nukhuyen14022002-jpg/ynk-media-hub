@@ -1,0 +1,506 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Platform {
+  YOUTUBE
+  TIKTOK
+  FACEBOOK
+  OTHER
+}
+
+enum ChannelStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  PAUSED
+  DONE
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ContentStage {
+  IDEA
+  RESEARCH
+  SCRIPT
+  PRODUCTION
+  EDITING
+  REVIEW
+  COMPLETED
+  SCHEDULED
+  PUBLISHED
+  ANALYSIS
+}
+
+enum VariantKind {
+  ORIGINAL
+  YOUTUBE_FULL
+  TIKTOK_SHORT
+  TEASER
+  TRAILER
+  INTRO
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  WAITING
+  FINISHING
+  DONE
+  PAUSED
+}
+
+enum TaskGroup {
+  CONTENT
+  VIDEO
+  EDITING
+  CHANNEL
+  MARKETING
+  FINANCE
+  RND
+}
+
+enum Recurrence {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum StepStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  SKIPPED
+}
+
+enum FileKind {
+  RAW_VIDEO
+  FINAL_VIDEO
+  SCRIPT
+  IMAGE
+  THUMBNAIL
+  AUDIO
+  SUBTITLE
+  DOCUMENT
+  DESIGN
+  BRAND
+}
+
+enum PublishStatus {
+  DRAFT
+  AWAITING_CONFIRMATION
+  UPLOADING
+  PROCESSING
+  PUBLISHED
+  FAILED
+  MANUAL
+}
+
+enum TxType {
+  INCOME
+  EXPENSE
+}
+
+model User {
+  id String @id @default(cuid())
+  singleton Int @unique @default(1)
+  email String @unique
+  name String
+  passwordHash String
+  sessionVersion Int @default(1)
+  failedLogins Int @default(0)
+  lockedUntil DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  conversations AiConversation[]
+  auditLogs AuditLog[]
+  @@map("users")
+}
+
+model CompanySetting {
+  id String @id @default(cuid())
+  name String @default("YNK MEDIA HUB")
+  slogan String @default("Kiến Tạo Nội Dung – Dẫn Lối Thành Công")
+  taxCode String?
+  address String?
+  updatedAt DateTime @updatedAt
+  @@map("company_settings")
+}
+
+model SystemSetting {
+  key String @id
+  value Json
+  updatedAt DateTime @updatedAt
+  @@map("system_settings")
+}
+
+model Channel {
+  id String @id @default(cuid())
+  name String
+  platform Platform
+  url String?
+  avatarUrl String?
+  description String?
+  topic String?
+  foundedOn DateTime? @db.Date
+  status ChannelStatus @default(ACTIVE)
+  goal String?
+  followers Int @default(0)
+  views BigInt @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  connection ChannelConnection?
+  metrics ChannelMetric[]
+  projects ProjectChannel[]
+  contents Content[]
+  tasks Task[]
+  transactions FinancialTransaction[]
+  @@map("channels")
+}
+
+model ChannelConnection {
+  id String @id @default(cuid())
+  channelId String
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  externalId String
+  accessTokenEnc String
+  refreshTokenEnc String?
+  expiresAt DateTime?
+  scopes String[]
+  lastSyncAt DateTime?
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([channelId])
+  @@map("channel_connections")
+}
+
+model ChannelMetric {
+  id String @id @default(cuid())
+  channelId String
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  date DateTime @db.Date
+  followers Int
+  views BigInt
+  source String @default("manual")
+  @@unique([channelId, date])
+  @@map("channel_metrics")
+}
+
+model Project {
+  id String @id @default(cuid())
+  name String
+  goal String?
+  description String?
+  budgetAmount Decimal? @db.Decimal(15, 0)
+  startDate DateTime? @db.Date
+  deadline DateTime? @db.Date
+  priority Priority @default(MEDIUM)
+  status ProjectStatus @default(PLANNING)
+  results String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  channels ProjectChannel[]
+  contents Content[]
+  tasks Task[]
+  budgets Budget[]
+  transactions FinancialTransaction[]
+  documents Document[]
+  @@map("projects")
+}
+
+model ProjectChannel {
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  channelId String
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  @@id([projectId, channelId])
+  @@map("project_channels")
+}
+
+model Content {
+  id String @id @default(cuid())
+  code String @unique
+  title String
+  channelId String?
+  channel Channel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  parentId String?
+  parent Content? @relation("Variants", fields: [parentId], references: [id], onDelete: SetNull)
+  variants Content[] @relation("Variants")
+  variant VariantKind @default(ORIGINAL)
+  genre String?
+  topic String?
+  description String?
+  keywords String[]
+  hashtags String[]
+  stage ContentStage @default(IDEA)
+  producedOn DateTime? @db.Date
+  plannedPublishOn DateTime? @db.Date
+  productionCost Decimal @default(0) @db.Decimal(15, 0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  scripts Script[]
+  files ContentFile[]
+  versions ContentVersion[]
+  steps ContentStep[]
+  schedules PublishingSchedule[]
+  @@map("contents")
+}
+
+model Script {
+  id String @id @default(cuid())
+  contentId String
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  version Int
+  body String
+  createdAt DateTime @default(now())
+  @@unique([contentId, version])
+  @@map("scripts")
+}
+
+model ContentVersion {
+  id String @id @default(cuid())
+  contentId String
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  version Int
+  note String?
+  snapshot Json
+  createdAt DateTime @default(now())
+  @@unique([contentId, version])
+  @@map("content_versions")
+}
+
+model ContentFile {
+  id String @id @default(cuid())
+  contentId String
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  kind FileKind
+  storageKey String
+  fileName String
+  sizeBytes BigInt
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  @@map("content_files")
+}
+
+model ProductionWorkflow {
+  id String @id @default(cuid())
+  name String
+  contentType String
+  createdAt DateTime @default(now())
+  steps WorkflowStep[]
+  @@map("production_workflows")
+}
+
+model WorkflowStep {
+  id String @id @default(cuid())
+  workflowId String
+  workflow ProductionWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  position Int
+  name String
+  defaultDays Int @default(1)
+  checklist String[]
+  @@unique([workflowId, position])
+  @@map("workflow_steps")
+}
+
+model ContentStep {
+  id String @id @default(cuid())
+  contentId String
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  position Int
+  name String
+  status StepStatus @default(TODO)
+  dueOn DateTime? @db.Date
+  note String?
+  checklist Json @default("[]")
+  @@unique([contentId, position])
+  @@map("content_steps")
+}
+
+model Task {
+  id String @id @default(cuid())
+  title String
+  group TaskGroup @default(CONTENT)
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  channelId String?
+  channel Channel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  description String?
+  priority Priority @default(MEDIUM)
+  startDate DateTime? @db.Date
+  deadline DateTime? @db.Date
+  status TaskStatus @default(TODO)
+  progress Int @default(0)
+  notes String?
+  recurrence Recurrence @default(NONE)
+  attachments String[]
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  checklist TaskChecklist[]
+  history TaskHistory[]
+  @@index([status, deadline])
+  @@map("tasks")
+}
+
+model TaskChecklist {
+  id String @id @default(cuid())
+  taskId String
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label String
+  done Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@map("task_checklists")
+}
+
+model TaskHistory {
+  id String @id @default(cuid())
+  taskId String
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  change String
+  createdAt DateTime @default(now())
+  @@map("task_history")
+}
+
+model PublishingSchedule {
+  id String @id @default(cuid())
+  contentId String
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  platform Platform
+  scheduledAt DateTime
+  status PublishStatus @default(DRAFT)
+  confirmedAt DateTime?
+  createdAt DateTime @default(now())
+  post PlatformPost?
+  @@map("publishing_schedules")
+}
+
+model PlatformPost {
+  id String @id @default(cuid())
+  scheduleId String
+  schedule PublishingSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  externalId String?
+  url String?
+  publishedAt DateTime?
+  stats Json?
+  error String?
+  @@unique([scheduleId])
+  @@map("platform_posts")
+}
+
+model FinancialTransaction {
+  id String @id @default(cuid())
+  type TxType
+  category String
+  amount Decimal @db.Decimal(15, 0)
+  occurredOn DateTime @db.Date
+  note String?
+  channelId String?
+  channel Channel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  @@index([occurredOn])
+  @@map("financial_transactions")
+}
+
+model Budget {
+  id String @id @default(cuid())
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  category String?
+  periodStart DateTime @db.Date
+  periodEnd DateTime @db.Date
+  amount Decimal @db.Decimal(15, 0)
+  @@map("budgets")
+}
+
+model Document {
+  id String @id @default(cuid())
+  title String
+  folder String @default("/")
+  kind FileKind @default(DOCUMENT)
+  storageKey String
+  sizeBytes BigInt
+  tags String[]
+  version Int @default(1)
+  projectId String?
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  @@map("documents")
+}
+
+model AiConversation {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String?
+  createdAt DateTime @default(now())
+  messages AiMessage[]
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id String @id @default(cuid())
+  conversationId String
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role String
+  content String
+  createdAt DateTime @default(now())
+  @@map("ai_messages")
+}
+
+model AiUsageLog {
+  id String @id @default(cuid())
+  provider String
+  model String
+  inputTokens Int
+  outputTokens Int
+  costUsd Decimal @db.Decimal(10, 6)
+  createdAt DateTime @default(now())
+  @@map("ai_usage_logs")
+}
+
+model Notification {
+  id String @id @default(cuid())
+  type String
+  title String
+  link String?
+  readAt DateTime?
+  dedupeKey String? @unique
+  createdAt DateTime @default(now())
+  @@map("notifications")
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+  userId String?
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action String
+  entity String
+  entityId String?
+  detail Json?
+  createdAt DateTime @default(now())
+  @@map("audit_logs")
+}
+

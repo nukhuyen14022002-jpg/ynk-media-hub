@@ -1,0 +1,160 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-bg: var(--bg-main);
+  --color-panel: var(--bg-card);
+  --color-fg: var(--text-main);
+  --color-muted: var(--text-muted);
+  --color-line: var(--border-color);
+}
+
+body { @apply antialiased; font-family: "Segoe UI", system-ui, sans-serif; }
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-panel p-4;
+    box-shadow: var(--card-shadow);
+  }
+  .label { @apply flex flex-col gap-1 text-sm font-medium; }
+  .input {
+    @apply w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm font-normal outline-none transition;
+  }
+  .input:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition hover:brightness-110 disabled:opacity-60;
+    background-color: var(--accent-primary);
+    color: var(--accent-text);
+  }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm transition; }
+  .btn-ghost:hover { border-color: var(--accent-primary); }
+  .btn-danger { @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/50 px-3 py-2 text-sm text-red-500 transition hover:bg-red-500/10; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
+}
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  body { background: #ffffff !important; color: #000000 !important; }
+  .card { box-shadow: none !important; break-inside: avoid; }
+}
+
+/* ===== YNK MEDIA HUB - MOOD THEMES ===== */
+:root,
+[data-theme="midnight"] {
+  --bg-main: #0B0F19;
+  --bg-sidebar: #0F1422;
+  --bg-card: #131A2A;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --text-main: #F8FAFC;
+  --text-muted: #94A3B8;
+  --accent-primary: #F59E0B;
+  --accent-secondary: #06B6D4;
+  --accent-text: #0B0F19;
+  --card-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+[data-theme="brutal"] {
+  --bg-main: #F8F7F4;
+  --bg-sidebar: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --border-color: #111827;
+  --text-main: #111827;
+  --text-muted: #4B5563;
+  --accent-primary: #C6F135;
+  --accent-secondary: #7C3AED;
+  --accent-text: #111827;
+  --card-shadow: 4px 4px 0px #111827;
+  color-scheme: light;
+}
+
+[data-theme="matcha"] {
+  --bg-main: #F4F7F5;
+  --bg-sidebar: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --border-color: #D1DDD5;
+  --text-main: #1C2E24;
+  --text-muted: #5C7265;
+  --accent-primary: #4D7C0F;
+  --accent-secondary: #15803D;
+  --accent-text: #FFFFFF;
+  --card-shadow: 0 8px 24px -8px rgba(28, 46, 36, 0.08);
+  color-scheme: light;
+}
+
+[data-theme="cyber"] {
+  --bg-main: #130B24;
+  --bg-sidebar: #1A0F30;
+  --bg-card: #21143B;
+  --border-color: rgba(236, 72, 153, 0.25);
+  --text-main: #FDF4FF;
+  --text-muted: #C4B5FD;
+  --accent-primary: #EC4899;
+  --accent-secondary: #8B5CF6;
+  --accent-text: #FFFFFF;
+  --card-shadow: 0 0 25px rgba(139, 92, 246, 0.18);
+  color-scheme: dark;
+}
+
+[data-theme="sunset"] {
+  --bg-main: #1A1412;
+  --bg-sidebar: #221A17;
+  --bg-card: #2B201C;
+  --border-color: rgba(249, 115, 22, 0.2);
+  --text-main: #FFF7ED;
+  --text-muted: #D6C3B8;
+  --accent-primary: #F97316;
+  --accent-secondary: #FBBF24;
+  --accent-text: #1A1412;
+  --card-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+/* Chữ chạy nền (Kinetic Marquee) cho trang Đăng nhập */
+@keyframes marqueeLeft {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes marqueeRight {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0%); }
+}
+.animate-marquee-left {
+  display: flex;
+  width: max-content;
+  animation: marqueeLeft 28s linear infinite;
+}
+.animate-marquee-right {
+  display: flex;
+  width: max-content;
+  animation: marqueeRight 32s linear infinite;
+}
+
+/* ===== HIỆU ỨNG LẬT THẺ 3D ===== */
+.flip-perspective {
+  perspective: 1200px;
+}
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+.flip-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-face-back {
+  transform: rotateY(180deg);
+}
