@@ -51,7 +51,7 @@ export default function MoodThemePicker() {
         }}
       >
         <Palette className="w-4 h-4" style={{ color: "var(--accent-primary)" }} />
-        <span className="hidden sm:inline">Bảng màu</span>
+        <span className="hidden sm:inline">Bảng Màu</span>
       </button>
 
       {open && (
