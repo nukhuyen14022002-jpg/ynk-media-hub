@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate deploy",
     "db:dev": "prisma migrate dev",
+    "db:seed-ai-tools": "node prisma/seed-ai-tools.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {

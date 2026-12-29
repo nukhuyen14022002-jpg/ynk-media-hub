@@ -9,7 +9,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   const q = ((await searchParams).q ?? "").trim().slice(0, 100);
   const has = { contains: q, mode: "insensitive" as const };
 
-  const [channels, projects, contents, tasks, docs, txs] = q
+  const [channels, projects, contents, tasks, docs, txs, aiTools] = q
     ? await Promise.all([
         db.channel.findMany({ where: { OR: [{ name: has }, { topic: has }, { description: has }] }, take: 15 }),
         db.project.findMany({ where: { OR: [{ name: has }, { goal: has }, { description: has }] }, take: 15 }),
@@ -20,14 +20,19 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
         db.task.findMany({ where: { OR: [{ title: has }, { description: has }, { notes: has }] }, take: 20 }),
         db.document.findMany({ where: { OR: [{ title: has }, { folder: has }] }, take: 15 }),
         db.financialTransaction.findMany({ where: { OR: [{ category: has }, { note: has }] }, take: 15 }),
+        db.aiTool.findMany({
+          where: { isDeleted: false, OR: [{ name: has }, { category: has }, { description: has }] },
+          take: 15,
+        }),
       ])
-    : [[], [], [], [], [], []];
+    : [[], [], [], [], [], [], []];
 
   const hits = [
     ...channels.map((c) => ({ href: `/channels/${c.id}`, text: c.name, sub: c.topic ?? "", kind: "Kênh" })),
     ...projects.map((p) => ({ href: `/projects/${p.id}`, text: p.name, sub: p.goal ?? "", kind: "Dự án" })),
     ...contents.map((c) => ({ href: `/contents/${c.id}`, text: `${c.code} – ${c.title}`, sub: c.topic ?? "", kind: "Nội dung" })),
     ...tasks.map((t) => ({ href: `/tasks/${t.id}`, text: t.title, sub: t.description ?? "", kind: "Công việc" })),
+    ...aiTools.map((a) => ({ href: `/ai-tools`, text: `${a.name} (${a.pricingType})`, sub: `${a.category} · ${a.description}`, kind: "Kho Công cụ AI" })),
     ...docs.map((d) => ({ href: `/api/files/${d.storageKey}`, text: d.title, sub: d.folder, kind: "Kho dữ liệu" })),
     ...txs.map((t) => ({ href: `/finance`, text: `${t.category} (${vnd(t.amount)})`, sub: t.note ?? "", kind: "Tài chính" })),
   ];

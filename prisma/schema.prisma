@@ -504,3 +504,18 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+model AiTool {
+  id String @id @default(cuid())
+  category String
+  name String
+  url String?
+  pricingType String @default("Free")
+  description String
+  isDeleted Boolean @default(false)
+  deletedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([isDeleted, category])
+  @@map("ai_tools")
+}
+

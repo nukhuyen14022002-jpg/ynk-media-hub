@@ -19,6 +19,7 @@ import {
   Tv,
   Wallet,
   Workflow,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +35,7 @@ const MENU: { label: string; href: string; icon: LucideIcon }[] = [
   { label: "Kết nối nền tảng", href: "/integrations", icon: Link2 },
   { label: "Tài chính", href: "/finance", icon: Wallet },
   { label: "Credit AI", href: "/ai-credits", icon: Cpu },
+  { label: "Kho Công cụ AI", href: "/ai-tools", icon: Wrench },
   { label: "Kho dữ liệu", href: "/vault", icon: HardDrive },
   { label: "AI trợ lý", href: "/ai", icon: Bot },
   { label: "Báo cáo", href: "/reports", icon: BarChart3 },
