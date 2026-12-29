@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Chart, DualChart } from "@/components/charts";
 import { Badge, Card, Empty, Select } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
+import { channelSelectOptions } from "@/lib/channel-label";
 import { addDays, isOverdue, iso, today, vn, vnDateTime } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { vnd } from "@/lib/forms";
@@ -93,7 +94,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <form className="flex flex-wrap items-end gap-3">
         <Select label="Thời gian" name="period" defaultValue={period} options={PERIOD} />
-        <Select label="Kênh" name="channel" defaultValue={channelId ?? ""} options={{ "": "Tất cả kênh", ...Object.fromEntries(channels.map((c) => [c.id, c.name])) }} />
+        <Select label="Kênh" name="channel" defaultValue={channelId ?? ""} options={channelSelectOptions(channels, "Tất cả kênh")} />
         <button className="btn-ghost">Lọc</button>
       </form>
 

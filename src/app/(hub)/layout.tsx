@@ -1,5 +1,5 @@
-import Link from "next/link";
 import MoodThemePicker from "@/components/MoodThemePicker";
+import NotificationBell from "@/components/NotificationBell";
 import { Sidebar } from "@/components/sidebar";
 import { requireOwner } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -21,14 +21,7 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           <form action="/search" className="min-w-40 flex-1">
             <input name="q" className="input max-w-md" placeholder="Tìm kênh, dự án, nội dung, công việc, tài liệu…" aria-label="Tìm kiếm" />
           </form>
-          <Link href="/notifications" className="btn-ghost relative" aria-label="Thông báo">
-            🔔
-            {unreadCount > 0 && (
-              <span className="ml-1 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
-            )}
-          </Link>
+          <NotificationBell initialUnreadCount={unreadCount} />
           <span className="hidden text-sm text-muted sm:inline">{owner.name}</span>
           <MoodThemePicker />
           <form action={logout}><button className="btn-ghost">Đăng xuất</button></form>

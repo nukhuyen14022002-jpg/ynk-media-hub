@@ -3,9 +3,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit, requireOwner } from "@/lib/auth";
+import { clampStep, stageToStep, stepToStage } from "@/lib/content-steps";
 import { addDays, today, todayISO } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { csvList, date, moneyZeroable, optional, parse, required, type State } from "@/lib/forms";
+import { csvList, date, moneyZeroable, optional, parse, required, webUrl, type State } from "@/lib/forms";
 import { CONTENT_STAGE, FILE_KIND, STEP_STATUS, VARIANT_KIND, keys } from "@/lib/labels";
 import { deleteStoredFile, saveUploadedFile } from "@/lib/storage";
 
@@ -36,8 +37,12 @@ const contentSchema = z.object({
   keywords: csvList().default([]),
   hashtags: csvList("#").default([]),
   stage: z.enum(keys(CONTENT_STAGE)).default("IDEA"),
+  currentStep: z.coerce.number().int().min(1).max(5).optional(),
+  startDate: date.default(null),
+  dueDate: date.default(null),
   producedOn: date.default(null),
   plannedPublishOn: date.default(null),
+  publishedUrl: webUrl.default(null),
   productionCost: moneyZeroable,
 });
 
@@ -49,6 +54,11 @@ export async function saveContent(_: State, form: FormData): Promise<State> {
 
   const code = data.code || (id ? undefined : await generateCode());
   if (id && data.parentId === id) return { error: "Nội dung không thể là bản gốc của chính nó" };
+
+  const startDate = data.startDate ?? data.producedOn;
+  const dueDate = data.dueDate ?? data.plannedPublishOn;
+  const currentStep = data.currentStep ? clampStep(data.currentStep) : stageToStep(data.stage);
+  const stage = data.currentStep && data.stage === "IDEA" && currentStep !== 1 ? stepToStage(currentStep) : data.stage;
 
   try {
     if (id) {
@@ -66,9 +76,13 @@ export async function saveContent(_: State, form: FormData): Promise<State> {
           description: data.description,
           keywords: data.keywords,
           hashtags: data.hashtags,
-          stage: data.stage,
-          producedOn: data.producedOn,
-          plannedPublishOn: data.plannedPublishOn,
+          stage,
+          currentStep: stageToStep(stage),
+          startDate,
+          producedOn: startDate,
+          dueDate,
+          plannedPublishOn: dueDate,
+          publishedUrl: data.publishedUrl,
           productionCost: data.productionCost,
         },
       });
@@ -87,9 +101,13 @@ export async function saveContent(_: State, form: FormData): Promise<State> {
           description: data.description,
           keywords: data.keywords,
           hashtags: data.hashtags,
-          stage: data.stage,
-          producedOn: data.producedOn,
-          plannedPublishOn: data.plannedPublishOn,
+          stage,
+          currentStep: stageToStep(stage),
+          startDate,
+          producedOn: startDate,
+          dueDate,
+          plannedPublishOn: dueDate,
+          publishedUrl: data.publishedUrl,
           productionCost: data.productionCost,
         },
       });
@@ -110,7 +128,7 @@ export async function setContentStage(form: FormData) {
   const owner = await requireOwner();
   const id = String(form.get("id"));
   const stage = z.enum(keys(CONTENT_STAGE)).parse(String(form.get("stage")));
-  await db.content.update({ where: { id }, data: { stage } });
+  await db.content.update({ where: { id }, data: { stage, currentStep: stageToStep(stage) } });
   await audit(owner.id, "STAGE", "content", id);
   refresh();
 }

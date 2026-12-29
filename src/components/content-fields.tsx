@@ -1,5 +1,7 @@
+import { ExternalLink } from "lucide-react";
 import { Area, Field, Select } from "@/components/ui";
 import type { Content } from "@/generated/prisma/client";
+import { channelSelectOptions, type ChannelLabelInput } from "@/lib/channel-label";
 import { iso } from "@/lib/dates";
 import { CONTENT_STAGE, VARIANT_KIND } from "@/lib/labels";
 
@@ -12,7 +14,7 @@ export function ContentFields({
   defaultChannelId,
 }: {
   c?: Content;
-  channels: { id: string; name: string }[];
+  channels: ChannelLabelInput[];
   projects: { id: string; name: string }[];
   parents?: { id: string; code: string; title: string }[];
   defaultProjectId?: string;
@@ -27,7 +29,7 @@ export function ContentFields({
       <Select
         label="Kênh xuất bản"
         name="channelId"
-        options={{ "": "Chưa gắn kênh", ...Object.fromEntries(channels.map((x) => [x.id, x.name])) }}
+        options={channelSelectOptions(channels, "Chưa gắn kênh")}
         defaultValue={c?.channelId ?? defaultChannelId ?? ""}
       />
       <Select
@@ -48,10 +50,29 @@ export function ContentFields({
           defaultValue={c?.parentId ?? ""}
         />
       )}
-      <Field label="Thể loại" name="genre" placeholder="VD: Vlog, Review, Hướng dẫn, Tin tức" defaultValue={c?.genre ?? ""} />
+      <Field label="Thể loại" name="genre" placeholder="VD: Phim AI, Vlog, Review, Hướng dẫn" defaultValue={c?.genre ?? ""} />
       <Field label="Chủ đề" name="topic" defaultValue={c?.topic ?? ""} />
-      <Field label="Ngày sản xuất" name="producedOn" type="date" defaultValue={iso(c?.producedOn)} />
-      <Field label="Ngày dự kiến xuất bản" name="plannedPublishOn" type="date" defaultValue={iso(c?.plannedPublishOn)} />
+      <Field label="Ngày bắt đầu làm" name="startDate" type="date" defaultValue={iso(c?.startDate ?? c?.producedOn)} />
+      <Field label="Hạn chót deadline (Dự kiến xuất bản)" name="dueDate" type="date" defaultValue={iso(c?.dueDate ?? c?.plannedPublishOn)} />
+      <div className="col-span-full grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+        <Field
+          label="Link video đã đăng tải (URL YouTube / TikTok / Facebook)"
+          name="publishedUrl"
+          type="url"
+          placeholder="https://youtube.com/watch?v=... hoặc https://tiktok.com/@..."
+          defaultValue={c?.publishedUrl ?? ""}
+        />
+        {c?.publishedUrl && (
+          <a
+            href={c.publishedUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn !py-2 text-xs whitespace-nowrap"
+          >
+            Mở video <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        )}
+      </div>
       <Field label="Chi phí sản xuất (VNĐ)" name="productionCost" type="number" min={0} defaultValue={c?.productionCost?.toString() ?? "0"} />
       <div className="hidden sm:block" />
       <Field label="Từ khóa SEO (ngăn cách bằng dấu phẩy)" name="keywords" wide placeholder="ai, quay video, youtube" defaultValue={c?.keywords.join(", ") ?? ""} />

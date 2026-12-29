@@ -1,13 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ExternalLink } from "lucide-react";
+import { BackButton } from "@/components/BackButton";
+import ContentProgressStepper from "@/components/ContentProgressStepper";
 import { ContentFields } from "@/components/content-fields";
 import { ActionForm, ConfirmButton } from "@/components/form";
 import { Area, Badge, Card, Empty, Field, ProgressBar, Select } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
+import { channelSelectOptions, formatChannelLabel } from "@/lib/channel-label";
+import { clampStep, stageToStep } from "@/lib/content-steps";
 import { todayISO, vn, vnDateTime } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { formatBytes, vnd } from "@/lib/forms";
 import { CONTENT_STAGE, FILE_KIND, PLATFORM, PUBLISH_STATUS, STEP_STATUS, VARIANT_KIND, statusTone } from "@/lib/labels";
+import { saveSchedule } from "@/modules/calendar";
 import {
   addContentStep,
   applyWorkflowToContent,
@@ -23,7 +29,6 @@ import {
   updateContentStep,
   uploadContentFile,
 } from "@/modules/contents";
-import { saveSchedule } from "@/modules/calendar";
 
 export default async function ContentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireOwner();
@@ -44,7 +49,7 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
         schedules: { orderBy: { scheduledAt: "asc" }, include: { post: true } },
       },
     }),
-    db.channel.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.channel.findMany({ select: { id: true, name: true, platform: true, url: true }, orderBy: [{ name: "asc" }, { platform: "asc" }] }),
     db.project.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.content.findMany({ select: { id: true, code: true, title: true }, orderBy: { createdAt: "desc" }, take: 50 }),
     db.productionWorkflow.findMany({ include: { _count: { select: { steps: true } } }, orderBy: { name: "asc" } }),
@@ -53,38 +58,69 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
 
   const doneSteps = c.steps.filter((s) => s.status === "DONE" || s.status === "SKIPPED").length;
   const stepPct = c.steps.length ? Math.round((doneSteps / c.steps.length) * 100) : 0;
+  const currentStep = clampStep(c.currentStep || stageToStep(c.stage));
+  const effStart = c.startDate ?? c.producedOn;
+  const effDue = c.dueDate ?? c.plannedPublishOn;
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <Link href="/contents" className="text-xs text-muted hover:underline">← Tất cả nội dung</Link>
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Header với nút ← Quay lại rõ ràng và nút Mở video ↗ */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1.5">
+          <div>
+            <BackButton href="/contents" label="Quay lại Quản lý nội dung" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="font-mono text-sm text-muted">{c.code}</span>
             <Badge tone="gold">{VARIANT_KIND[c.variant]}</Badge>
             <Badge tone={statusTone(c.stage)}>{CONTENT_STAGE[c.stage]}</Badge>
           </div>
-          <h1 className="mt-1 text-2xl font-bold">{c.title}</h1>
+          <h1 className="text-2xl font-bold">{c.title}</h1>
           <p className="text-sm text-muted">
-            {c.channel ? <Link href={`/channels/${c.channel.id}`} className="hover:underline">Kênh: {c.channel.name}</Link> : "Chưa gắn kênh"}
+            {c.channel ? (
+              <Link href={`/channels/${c.channel.id}`} className="font-medium text-fg hover:underline">
+                {formatChannelLabel(c.channel)}
+              </Link>
+            ) : "Chưa gắn kênh"}
             {c.project && <> · <Link href={`/projects/${c.project.id}`} className="hover:underline">Dự án: {c.project.name}</Link></>}
             {c.parent && <> · Bản gốc: <Link href={`/contents/${c.parent.id}`} className="hover:underline">{c.parent.code}</Link></>}
-            {" · "}Chi phí SX: {vnd(c.productionCost)}
+            {" · "}Bắt đầu: {vn(effStart)} · Deadline: {vn(effDue)} · Chi phí SX: {vnd(c.productionCost)}
           </p>
         </div>
+
+        {c.publishedUrl && (
+          <a
+            href={c.publishedUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn shrink-0"
+          >
+            Mở video <ExternalLink className="w-4 h-4" />
+          </a>
+        )}
       </div>
 
-      {/* Stage pipeline */}
-      <Card title="Chuyển nhanh giai đoạn nội dung">
+      {/* Thanh tiến trình 5 bước bấm tự động nhảy bước */}
+      <Card title="Tiến trình sản xuất nhanh (bấm vào bước bất kỳ để cập nhật)">
+        <ContentProgressStepper contentId={c.id} initialStep={currentStep} />
+      </Card>
+
+      {/* Stage pipeline chi tiết 10 giai đoạn */}
+      <Card title="Chuyển nhanh giai đoạn chi tiết">
         <div className="flex flex-wrap gap-1.5">
           {Object.entries(CONTENT_STAGE).map(([st, label]) => (
             <form key={st} action={setContentStage}>
               <input type="hidden" name="id" value={c.id} />
               <input type="hidden" name="stage" value={st} />
               <button
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  c.stage === st ? "bg-[#D4AF37] text-[#0B1530]" : "border border-line hover:border-[#D4AF37]"
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  c.stage === st ? "" : "border border-line hover:border-[#F59E0B]"
                 }`}
+                style={
+                  c.stage === st
+                    ? { backgroundColor: "var(--accent-primary)", color: "var(--accent-text)", fontWeight: 700 }
+                    : undefined
+                }
               >
                 {label}
               </button>
@@ -123,7 +159,7 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
                 <div key={s.id} className="rounded-lg border border-line p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex size-6 items-center justify-center rounded-full bg-[#D4AF37]/20 text-xs font-bold">{s.position}</span>
+                      <span className="inline-flex size-6 items-center justify-center rounded-full bg-[#F59E0B]/20 text-xs font-bold">{s.position}</span>
                       <span className="font-semibold">{s.name}</span>
                       <span className="text-xs text-muted">Hạn: {vn(s.dueOn)}</span>
                     </div>
@@ -230,7 +266,7 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
                 {c.files.map((f) => (
                   <li key={f.id} className="flex items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
-                      <a href={`/api/files/${f.storageKey}`} className="block truncate font-medium text-blue-500 hover:underline">
+                      <a href={`/api/files/${f.storageKey}`} className="block truncate font-medium text-blue-400 hover:underline">
                         {f.fileName}
                       </a>
                       <p className="text-xs text-muted">{FILE_KIND[f.kind]} · v{f.version} · {formatBytes(f.sizeBytes)}</p>
@@ -277,7 +313,7 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
             <Select
               label="Kênh đăng"
               name="channelId"
-              options={{ "": "Giống bản gốc", ...Object.fromEntries(channels.map((x) => [x.id, x.name])) }}
+              options={channelSelectOptions(channels, "Giống bản gốc")}
             />
           </ActionForm>
         </Card>
@@ -292,7 +328,7 @@ export default async function ContentDetailPage({ params }: { params: Promise<{ 
                 <li key={s.id} className="flex items-center justify-between gap-2 py-2">
                   <div>
                     <p className="font-medium">{PLATFORM[s.platform]} · {vnDateTime(s.scheduledAt)}</p>
-                    {s.post?.url && <a href={s.post.url} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline">{s.post.url}</a>}
+                    {s.post?.url && <a href={s.post.url} target="_blank" rel="noreferrer" className="text-xs text-blue-400 underline">{s.post.url}</a>}
                   </div>
                   <Badge tone={statusTone(s.status)}>{PUBLISH_STATUS[s.status]}</Badge>
                 </li>

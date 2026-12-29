@@ -6,7 +6,10 @@ import { db } from "@/lib/db";
 import { clearReadNotifications, markAllNotificationsRead, markNotificationRead, syncSmartNotifications } from "@/modules/notifications";
 
 const TYPE_LABEL: Record<string, [string, "danger" | "warn" | "info" | "gold"]> = {
-  OVERDUE_TASK: ["Quá hạn", "danger"],
+  CONTENT_OVERDUE: ["GẤP · Quá hạn nội dung", "danger"],
+  CONTENT_DUE_SOON: ["Sắp deadline nội dung", "warn"],
+  CONTENT_START_DUE: ["Đến ngày bắt đầu làm", "info"],
+  OVERDUE_TASK: ["Công việc quá hạn", "danger"],
   DUE_SOON: ["Sắp đến hạn", "warn"],
   UPCOMING_PUBLISH: ["Lịch xuất bản", "gold"],
   BUDGET_ALERT: ["Ngân sách", "danger"],
@@ -30,7 +33,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">Thông báo & Nhắc việc</h1>
-          <p className="text-sm text-muted">Hệ thống tự động quét công việc quá hạn, sắp đến hạn, lịch xuất bản 48h tới và cảnh báo ngân sách.</p>
+          <p className="text-sm text-muted">
+            Tự động nhắc ngày bắt đầu làm nội dung, cảnh báo deadline còn ≤ 2 ngày, nội dung/công việc quá hạn, lịch xuất bản và ngân sách.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/notifications" className={filter === "all" ? "btn" : "btn-ghost"}>Tất cả</Link>
@@ -50,7 +55,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={tone}>{label}</Badge>
-                      {!n.readAt && <span className="size-2 rounded-full bg-[#D4AF37]" title="Chưa đọc" />}
+                      {!n.readAt && <span className="size-2 rounded-full bg-[#F59E0B]" title="Chưa đọc" />}
                       <span className="text-xs text-muted">{vnDateTime(n.createdAt)}</span>
                     </div>
                     {n.link ? (
@@ -59,12 +64,17 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                       <p className="mt-1 text-sm font-medium">{n.title}</p>
                     )}
                   </div>
-                  {!n.readAt && (
-                    <form action={markNotificationRead}>
-                      <input type="hidden" name="id" value={n.id} />
-                      <button className="btn-ghost !py-1 text-xs">Đã đọc</button>
-                    </form>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {n.link && (
+                      <Link href={n.link} className="btn-ghost !py-1 text-xs">Mở ngay →</Link>
+                    )}
+                    {!n.readAt && (
+                      <form action={markNotificationRead}>
+                        <input type="hidden" name="id" value={n.id} />
+                        <button className="btn-ghost !py-1 text-xs">Đã đọc</button>
+                      </form>
+                    )}
+                  </div>
                 </li>
               );
             })}

@@ -253,8 +253,12 @@ model Content {
   keywords String[]
   hashtags String[]
   stage ContentStage @default(IDEA)
+  currentStep Int @default(1)
   producedOn DateTime? @db.Date
+  startDate DateTime? @db.Date
   plannedPublishOn DateTime? @db.Date
+  dueDate DateTime? @db.Date
+  publishedUrl String?
   productionCost Decimal @default(0) @db.Decimal(15, 0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
